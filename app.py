@@ -3,6 +3,10 @@ import pandas as pd
 import uuid
 import qrcode
 import io
+import re
+import zipfile
+import openpyxl
+from openpyxl.styles import Font
 import os
 import urllib.parse
 import tempfile
@@ -217,6 +221,50 @@ def obtener_estudiantes_unicos(grado_sel):
             
     return estudiantes_unicos
 
+
+# --- HELPER FUNCTION: GENERAR ZIP DE FORMATOS EXCEL POR CURSO ---
+def _limpiar_nombre_archivo_curso(nombre: str) -> str:
+    limpio = re.sub(r'[\\/*?:"<>|]', '', str(nombre or '')).strip()
+    return limpio if limpio else "Curso"
+
+def _crear_excel_formato_qr_bytes() -> bytes:
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Hoja1"
+    ws.append(["id_estudiante", "nombre", "whatsapp"])
+    for col_idx in range(1, 4):
+        ws.cell(row=1, column=col_idx).font = Font(bold=True)
+    ws.column_dimensions["A"].width = 14
+    ws.column_dimensions["B"].width = 39
+    ws.column_dimensions["C"].width = 22
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    data = buf.getvalue()
+    buf.close()
+    return data
+
+def generar_zip_formatos_cursos(df_cursos: pd.DataFrame) -> bytes:
+    buf_zip = io.BytesIO()
+    plantilla_bytes = _crear_excel_formato_qr_bytes()
+    nombres_usados = set()
+    with zipfile.ZipFile(buf_zip, "w", zipfile.ZIP_DEFLATED) as zf:
+        for _, r in df_cursos.iterrows():
+            grado = str(r.get("grado", "")).strip()
+            materia = str(r.get("materia", "")).strip()
+            base = _limpiar_nombre_archivo_curso(f"{grado} {materia}".strip())
+            nombre_xlsx = f"{base}.xlsx"
+            idx = 2
+            while nombre_xlsx in nombres_usados:
+                nombre_xlsx = f"{base} ({idx}).xlsx"
+                idx += 1
+            nombres_usados.add(nombre_xlsx)
+            zf.writestr(nombre_xlsx, plantilla_bytes)
+    buf_zip.seek(0)
+    data_zip = buf_zip.getvalue()
+    buf_zip.close()
+    return data_zip
+
 # --- HELPER FUNCTION: SANITIZAR TEXTO PARA FPDF (LATIN-1) ---
 def clean_latin1(texto):
     """Convierte cadenas de texto a formato seguro compatible con FPDF (latin-1)."""
@@ -246,6 +294,22 @@ if menu == "📚 Cursos":
             if c2.button("🗑️", key=f"del_{r['id']}"):
                 supabase.table("cursos").delete().eq("id", r['id']).execute()
                 st.rerun()
+
+    if res_c.data:
+        st.divider()
+        with st.expander("📥 Descargar formatos Excel por curso para generar QR (Opcional)"):
+            st.caption(
+                "Descarga un archivo .zip con una plantilla Excel independiente por cada curso "
+                "(ej. Grado 605 Informatica.xlsx) con las columnas id_estudiante, nombre y whatsapp."
+            )
+            zip_bytes = generar_zip_formatos_cursos(df_c)
+            st.download_button(
+                label="📥 Descargar Formatos_Cursos_QR.zip",
+                data=zip_bytes,
+                file_name="Formatos_Cursos_QR.zip",
+                mime="application/zip",
+                use_container_width=True,
+            )
 
 # --- 2. ESTUDIANTES, CARNETS Y GESTIÓN ---
 elif menu == "👤 Estudiantes":
