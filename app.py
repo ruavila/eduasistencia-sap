@@ -303,10 +303,12 @@ if menu == "📚 Cursos":
                 "(ej. Grado 605 Informatica.xlsx) con las columnas id_estudiante, nombre y whatsapp."
             )
             zip_bytes = generar_zip_formatos_cursos(df_c)
+            nombre_profe_archivo = _limpiar_nombre_archivo_curso(st.session_state.get("profe_nom", "Docente"))
+            nombre_zip_final = f"Formato cursos QR_{nombre_profe_archivo}.zip"
             st.download_button(
-                label="📥 Descargar Formatos_Cursos_QR.zip",
+                label=f"📥 Descargar {nombre_zip_final}",
                 data=zip_bytes,
-                file_name="Formatos_Cursos_QR.zip",
+                file_name=nombre_zip_final,
                 mime="application/zip",
                 use_container_width=True,
             )
