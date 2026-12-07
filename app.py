@@ -231,7 +231,7 @@ def _crear_excel_formato_qr_bytes() -> bytes:
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "Hoja1"
-    ws.append(["id_estudiante", "nombre", "whatsapp"])
+    ws.append(["ID_ESTUDIANTE", "NOMBRES Y APELLIDOS", "WHATSAPP"])
     for col_idx in range(1, 4):
         ws.cell(row=1, column=col_idx).font = Font(bold=True)
     ws.column_dimensions["A"].width = 14
@@ -300,7 +300,7 @@ if menu == "📚 Cursos":
         with st.expander("📥 Descargar formatos Excel por curso para generar QR (Opcional)"):
             st.caption(
                 "Descarga un archivo .zip con una plantilla Excel independiente por cada curso "
-                "(ej. Grado 605 Informatica.xlsx) con las columnas id_estudiante, nombre y whatsapp."
+                "(ej. Grado 605 Informatica.xlsx) con las columnas ID_ESTUDIANTE, NOMBRES Y APELLIDOS y WHATSAPP."
             )
             zip_bytes = generar_zip_formatos_cursos(df_c)
             nombre_profe_archivo = _limpiar_nombre_archivo_curso(st.session_state.get("profe_nom", "Docente"))
@@ -356,7 +356,7 @@ elif menu == "👤 Estudiantes":
                         continue
                     docs_procesados.add(e_id)
                     
-                    e_nm = str(r.get('nombre', '')).upper().strip()
+                    e_nm = str(r.get('nombres y apellidos', r.get('nombre', ''))).upper().strip()
                     e_ws = "".join(filter(str.isdigit, str(r.get('whatsapp', '')))).split('.')[0]
                     
                     supabase.table("estudiantes").upsert({
